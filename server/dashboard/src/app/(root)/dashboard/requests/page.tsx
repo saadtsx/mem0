@@ -13,6 +13,7 @@ import { api } from "@/utils/api";
 import { REQUEST_ENDPOINTS } from "@/utils/api-endpoints";
 import { useApiQuery } from "@/hooks/use-api-query";
 import { ApiRequestLog } from "@/types/api";
+import { requestSummary } from "./request_summary";
 
 type RequestLog = {
   id: string;
@@ -100,19 +101,6 @@ export default function RequestsPage() {
     { errorToast: "Failed to load request logs", initialData: [] },
   );
 
-  const totalRequests = logs.length;
-  const successfulRequests = logs.filter((log) => log.statusCode < 400).length;
-  const successRate =
-    totalRequests > 0
-      ? Math.round((successfulRequests / totalRequests) * 100)
-      : 0;
-  const averageLatency =
-    totalRequests > 0
-      ? Math.round(
-          logs.reduce((sum, log) => sum + log.latencyMs, 0) / totalRequests,
-        )
-      : 0;
-
   const columns = [
     {
       key: "createdAt" as keyof RequestLog,
@@ -174,7 +162,8 @@ export default function RequestsPage() {
         <div className="space-y-1">
           <h1 className="text-xl font-semibold font-fustat">Requests</h1>
           <p className="text-sm text-onSurface-default-secondary">
-            Recent request logs from your self-hosted instance.
+            Metrics and logs cover up to the {REQUEST_LOG_LIMIT} most recent API
+            key requests.
           </p>
           {lastUpdated && (
             <p className="text-xs text-onSurface-default-tertiary">
@@ -196,28 +185,20 @@ export default function RequestsPage() {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {[
-          { label: "Total Requests", value: totalRequests },
-          {
-            label: "Success Rate",
-            value: totalRequests > 0 ? `${successRate}%` : "--",
-          },
-          {
-            label: "Avg Latency",
-            value: totalRequests > 0 ? `${averageLatency} ms` : "--",
-          },
-        ].map((card) => (
-          <Card key={card.label} className="border-memBorder-primary">
-            <CardContent className="p-5">
-              <p className="text-xs text-onSurface-default-tertiary">
-                {card.label}
-              </p>
-              <p className="mt-1 text-2xl font-semibold">{card.value}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      {lastUpdated && (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {requestSummary(logs).map((card) => (
+            <Card key={card.label} className="border-memBorder-primary">
+              <CardContent className="p-5">
+                <p className="text-xs text-onSurface-default-tertiary">
+                  {card.label}
+                </p>
+                <p className="mt-1 text-2xl font-semibold">{card.value}</p>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
 
       {error && (
         <Card className="border-memBorder-primary">
@@ -229,10 +210,10 @@ export default function RequestsPage() {
 
       {isLoading ? (
         <TableSkeleton rows={6} columns={6} />
-      ) : logs.length === 0 ? (
+      ) : !lastUpdated ? null : logs.length === 0 ? (
         <EmptyState
           title="No request logs yet"
-          description="Requests will appear here once your instance receives traffic."
+          description="Requests will appear here once your instance receives API key traffic."
           image="requests"
         />
       ) : (
